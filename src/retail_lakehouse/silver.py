@@ -72,7 +72,10 @@ def refresh_stores(spark):
 
 def refresh_sales(spark, checkpoints, run_id):
     """Read only the new bronze tickets. MERGE makes the load idempotent if a batch is repeated."""
+    catalog = spark.catalog.currentCatalog()
+
     def load(batch, batch_id):
+        batch.sparkSession.catalog.setCurrentCatalog(catalog)       # a batch may run in its own session
         load_sales(batch, batch_id, run_id)
 
     (spark.readStream.table("bronze.tickets")

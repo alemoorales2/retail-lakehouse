@@ -24,16 +24,23 @@ def ingest(spark, landing, checkpoints):
 
 def _ingest(spark, name, landing, checkpoints):
     file_format, schema = SOURCES[name]
+    before = _rows(spark, name)
     reader = spark.readStream.format(file_format).schema(schema)
     if file_format == "csv":
         reader = reader.option("header", True)
-    query = (
+    (
         reader.load(f"{landing}/{name}")
         .withColumn("_source_file", F.col("_metadata.file_path"))
         .withColumn("_ingested_at", F.current_timestamp())
         .writeStream.option("checkpointLocation", f"{checkpoints}/bronze_{name}")
         .trigger(availableNow=True)         # process what is waiting, then stop
         .toTable(f"bronze.{name}")
+        .awaitTermination()
     )
-    query.awaitTermination()
-    return sum(progress["numInputRows"] for progress in query.recentProgress)
+    return _rows(spark, name) - before
+
+
+def _rows(spark, name):
+    """Count the table itself: serverless compute does not always report the rows of a stream."""
+    table = f"bronze.{name}"
+    return spark.table(table).count() if spark.catalog.tableExists(table) else 0

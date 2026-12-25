@@ -98,6 +98,7 @@ targets:
                   step: generate
                   catalog: ${var.catalog}
             - task_key: bronze
+              max_retries: 0                # in development, a failure should be seen at once
               depends_on:
                 - task_key: generate
 
