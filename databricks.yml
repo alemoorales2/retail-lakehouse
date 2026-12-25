@@ -1,0 +1,111 @@
+# Declarative Automation Bundle: one serverless job, with one task per layer.
+#   databricks bundle deploy --target dev
+#   databricks bundle run lakehouse --target dev
+bundle:
+  name: retail-lakehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog of the environment. It must exist.
+  secret_scope:
+    description: Secret scope with the key pii-key, used to code emails.
+    default: mercanova
+  service_principal:
+    description: Application ID of the service principal that runs production. Required in prod.
+    default: ""
+
+artifacts:
+  wheel:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+resources:
+  jobs:
+    lakehouse:
+      name: retail-lakehouse
+      schedule:
+        quartz_cron_expression: "0 0 5 * * ?"
+        timezone_id: Europe/Madrid
+      max_concurrent_runs: 1
+      performance_target: STANDARD          # cheaper: a nightly batch can wait for its compute
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - ./dist/*.whl
+      tasks:
+        - task_key: bronze
+          environment_key: default
+          max_retries: 2
+          min_retry_interval_millis: 600000
+          timeout_seconds: 3600
+          python_wheel_task: &wheel
+            package_name: retail_lakehouse
+            entry_point: retail-lakehouse
+            named_parameters:
+              step: bronze
+              catalog: ${var.catalog}
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          environment_key: default
+          python_wheel_task:
+            <<: *wheel
+            named_parameters:
+              step: silver
+              catalog: ${var.catalog}
+              secret-scope: ${var.secret_scope}
+              run-id: "{{job.run_id}}"
+        - task_key: gate                    # fails when more than 1 % is rejected, so gold does not run
+          depends_on:
+            - task_key: silver
+          environment_key: default
+          python_wheel_task:
+            <<: *wheel
+            named_parameters:
+              step: gate
+              catalog: ${var.catalog}
+        - task_key: gold
+          depends_on:
+            - task_key: gate
+          environment_key: default
+          python_wheel_task:
+            <<: *wheel
+            named_parameters:
+              step: gold
+              catalog: ${var.catalog}
+
+targets:
+  dev:
+    mode: development                       # personal copy of the job, with its schedule paused
+    default: true
+    variables:
+      catalog: mercanova_dev
+    resources:
+      jobs:
+        lakehouse:
+          tasks:
+            - task_key: generate            # synthetic files exist only in development
+              environment_key: default
+              python_wheel_task:
+                <<: *wheel
+                named_parameters:
+                  step: generate
+                  catalog: ${var.catalog}
+            - task_key: bronze
+              depends_on:
+                - task_key: generate
+
+  prod:
+    mode: production
+    variables:
+      catalog: mercanova_prod
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.service_principal}
