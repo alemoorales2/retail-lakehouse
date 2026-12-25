@@ -27,7 +27,7 @@ flowchart LR
 | Silver | `quarantine`, `quality_log` | Every rejected row with its reasons, and the quality of each load |
 | Gold | `fact_sales`, `dim_product`, `dim_customer`, `dim_store`, `dim_date` | One fact row per ticket line, clustered by date and store |
 
-## Why price history matters
+## Price history
 
 Prices go up. If a sale from July is compared with the price of September, the difference looks like a discount that nobody gave.
 
@@ -67,7 +67,7 @@ retail-lakehouse
 pytest
 ```
 
-Files and tables are written to `data/`. Run `retail-lakehouse` again and no row is added; delete the folder to start from zero. The queries in [`sql/`](sql/) show how to use the star schema.
+Files and tables are written to `data/`. Run `retail-lakehouse` again and no row is added; delete the folder to start from zero. The queries in [`sql/`](sql/) answer sales questions on the star schema.
 
 The tests cover each rule on small tables and the full pipeline on generated data: planted errors against caught errors, repeated runs, late price changes, a blocked gate, the price applied to each sale and a search for personal data in every silver and gold table.
 
@@ -82,9 +82,9 @@ databricks bundle run lakehouse --target dev
 
 The results on this page come from local runs. The bundle has been checked against the official schema, and its first deployment is the next step.
 
-This is the core of a larger lakehouse design for MercaNova. These are the equivalents on the full platform:
+The repository implements the core of a larger lakehouse design for MercaNova, where managed services take over some of the pieces:
 
-| Here | Full design on Azure Databricks |
+| This repository | Full design on Azure Databricks |
 |---|---|
 | Structured Streaming over files, with `availableNow` | Auto Loader, Event Hubs and Lakeflow Connect |
 | Rules and quarantine in PySpark | Expectations in Lakeflow declarative pipelines |
