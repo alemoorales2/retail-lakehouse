@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "retail-lakehouse"
+version = "0.1.0"
+description = "A small, tested supermarket lakehouse with PySpark and Delta Lake"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Alejandro Morales" }]
+requires-python = ">=3.11"
+dependencies = []                       # Databricks already provides Spark and Delta
+
+[project.optional-dependencies]
+local = ["pyspark==4.2.1", "delta-spark==4.5.0"]
+dev = ["retail-lakehouse[local]", "pytest>=8", "matplotlib>=3.9", "pyyaml>=6"]
+
+[project.scripts]
+retail-lakehouse = "retail_lakehouse.pipeline:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/retail_lakehouse"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
