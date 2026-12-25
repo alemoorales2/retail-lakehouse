@@ -2,7 +2,7 @@
 
 MercaNova is a fictional supermarket chain with a familiar problem: tills send the same ticket twice, prices change without notice and customer data is personal. This project turns those files into a **star schema that can be trusted**, with PySpark and Delta Lake.
 
-It runs on a laptop with one command, and the same code is packaged for Databricks. **All the data is synthetic**, with errors planted on purpose, so every check can be measured: what is planted must be caught.
+It runs on a laptop with one command, and the same code runs as a job on Azure Databricks. **All the data is synthetic**, with errors planted on purpose, so every check can be measured: what is planted must be caught.
 
 ![Console output of a full run, with planted and caught errors](docs/run.png)
 
@@ -80,7 +80,9 @@ databricks bundle deploy --target dev
 databricks bundle run lakehouse --target dev
 ```
 
-The results on this page come from local runs. The bundle has been checked against the official schema, and its first deployment is the next step.
+![Job run on Azure Databricks, with its five tasks completed](docs/databricks-run.png)
+
+The development target has run on Azure Databricks, with serverless compute and Unity Catalog. The result is the same as on a laptop: 93,333 sales lines, 387 price versions and every planted error caught. The figures and the chart above come from the local run.
 
 The repository implements the core of a larger lakehouse design for MercaNova, where managed services take over some of the pieces:
 
